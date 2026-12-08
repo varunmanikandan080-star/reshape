@@ -10,7 +10,7 @@ export default function NotFound() {
         <h1 className="font-display text-4xl font-bold">Page not found</h1>
         <p className="text-sm text-slate-400">The page you requested does not exist.</p>
         <Link
-          to="/"
+          to="/home"
           className="rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-5 py-2.5 text-sm font-medium text-white"
         >
           Back to Home

@@ -14,8 +14,15 @@ class UploadImageResponse(BaseModel):
     preview_url: str
 
 
+class UploadImagesResponse(BaseModel):
+    images: list[UploadImageResponse]
+    count: int
+
+
 class GenerateRequest(BaseModel):
     image_id: Optional[str] = None
+    image_ids: Optional[list[str]] = None
+    text_prompt: Optional[str] = None
     model_name: Optional[str] = None
     remove_background: bool = True
     quality_preset: Literal["draft", "standard", "high"] = "standard"

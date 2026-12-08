@@ -4,6 +4,7 @@ python-multipart
 pydantic-settings
 sqlalchemy
 opencv-python-headless
+scikit-image
 rembg
 onnxruntime
 trimesh
@@ -13,5 +14,5 @@ torch
 einops
 omegaconf
 # TripoSR: clone stabilityai/TripoSR into backend/third_party/TripoSR and install its requirements
-pytest
+pytest>=8.3,<9
 httpx

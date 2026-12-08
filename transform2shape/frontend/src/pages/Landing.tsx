@@ -4,7 +4,6 @@ import { ArrowRight, Check, Sparkles } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import PageBackdrop from "../components/layout/PageBackdrop";
-import KineticWords from "../components/ui/KineticWords";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 
 const HIGHLIGHTS = [
@@ -25,20 +24,24 @@ const DESTINATIONS = [
     description: "Rotate a collection of clearly labelled 3D sample objects.",
     to: "/showcase",
   },
+  {
+    title: "Create in the Studio",
+    description: "Upload an image, generate a model, inspect it in 3D, and export your result.",
+    to: "/studio",
+  },
 ];
 
 export default function Landing() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <div className="min-h-screen bg-[#07080d] text-white overflow-x-hidden">
+    <div className="relative isolate min-h-screen overflow-x-hidden bg-[#07080d] text-white">
       <Navbar />
 
-      <section className="relative isolate flex min-h-[calc(100vh-4rem)] items-center overflow-hidden bg-[#07080d] bg-grid-subtle pt-28 pb-16 sm:pt-36 sm:pb-24">
+      <section className="relative z-10 isolate flex min-h-[100svh] items-center overflow-hidden bg-grid-subtle pt-28 pb-24 sm:pt-36 sm:pb-28">
         <video
           className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-[62%_center]"
-          src="/hero-demo.mp4"
-          poster="/hero-demo-poster.jpg"
+          src="/chrono-fractal-home.mp4"
           autoPlay={!reducedMotion}
           loop
           muted
@@ -46,10 +49,23 @@ export default function Landing() {
           preload="auto"
           aria-hidden="true"
           tabIndex={-1}
-          style={{ filter: "brightness(1.25)" }}
+          style={{ filter: "brightness(1.45) saturate(1.08) contrast(1.03)" }}
         />
         <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#07080d]/95 via-[#07080d]/65 to-[#07080d]/20" />
         <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-[#07080d]/70 via-transparent to-[#07080d]/25" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1]"
+          style={{
+            background:
+              "radial-gradient(ellipse at 66% 48%, rgba(138,234,255,0.12) 0%, rgba(148,97,255,0.1) 23%, transparent 52%)",
+            mixBlendMode: "screen",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-44 bg-gradient-to-b from-transparent via-[#080D19]/20 to-[#080D19]/45"
+        />
         <div
           className="pointer-events-none absolute -top-40 left-1/2 z-[2] h-[500px] w-[900px] -translate-x-1/2 rounded-full opacity-25 blur-[120px]"
           style={{ background: "linear-gradient(135deg, #7c3aed 0%, #22d3ee 100%)" }}
@@ -68,17 +84,16 @@ export default function Landing() {
                 AI-POWERED 3D GENERATION
               </div>
 
-              <h1 className="font-display text-4xl sm:text-6xl lg:text-[64px] font-bold tracking-tight leading-[1.05]">
-                <KineticWords text="Your Images." />
-                <br />
-                <span className="bg-gradient-to-r from-violet-400 via-lavender-soft to-cyan-300 bg-clip-text text-transparent">
-                  <KineticWords text="Reimagined in 3D." />
+              <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-[64px]">
+                <span className="block">Your Images.</span>
+                <span className="mt-1 block bg-gradient-to-r from-violet-400 via-lavender-soft to-cyan-300 bg-clip-text text-transparent">
+                  Reimagined in 3D.
                 </span>
               </h1>
 
               <p className="max-w-xl text-base sm:text-lg text-slate-300 leading-relaxed">
-                Transform ordinary images into interactive 3D models. Create, explore, and export new
-                dimensions with the power of AI.
+                Upload one clear object photo. Transform it into a rotatable 3D model, inspect the
+                result, and export it as GLB, OBJ, or STL.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -101,13 +116,27 @@ export default function Landing() {
               <p className="text-xs font-mono text-slate-400">
                 No 3D modelling experience required.
               </p>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[11px] font-mono uppercase tracking-[0.12em] text-slate-300">
+                <span><span className="mr-1.5 text-violet-300">01</span>Upload</span>
+                <span><span className="mr-1.5 text-violet-300">02</span>Reconstruct</span>
+                <span><span className="mr-1.5 text-violet-300">03</span>Explore &amp; export</span>
+              </div>
             </motion.div>
           </div>
         </div>
       </section>
 
-      <div className="relative isolate">
-        <PageBackdrop fixed={false} />
+      <div className="relative z-20 isolate -mt-24 pt-24">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-24 bottom-0 z-0 overflow-hidden"
+          style={{
+            maskImage: "linear-gradient(to bottom, transparent 0, black 112px)",
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 112px)",
+          }}
+        >
+          <PageBackdrop fixed={false} />
+        </div>
         <div className="relative z-10">
           <div className="border-y border-white/[0.08] bg-[#0a0c13]/60 backdrop-blur-sm">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5">
@@ -120,8 +149,8 @@ export default function Landing() {
                     <span>{item}</span>
                   </div>
                 ))}
-              </div>
             </div>
+          </div>
           </div>
 
           <section className="py-20 sm:py-28">
@@ -131,8 +160,12 @@ export default function Landing() {
                   Discover Transform2Shape
                 </p>
                 <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  A dedicated page for every part of the experience.
+                  From one image to a finished 3D model.
                 </h2>
+                <p className="mt-3 text-base leading-relaxed text-slate-300">
+                  Choose a photo, let the reconstruction pipeline build the shape, then rotate,
+                  review, and download your model.
+                </p>
               </div>
               <div className="grid gap-5 md:grid-cols-3">
                 {DESTINATIONS.map((destination) => (

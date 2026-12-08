@@ -21,6 +21,8 @@ def test_capabilities_endpoint():
             data = res.json()
             assert "device_active" in data
             assert "triposr_available" in data
+            assert "sf3d_available" in data
+            assert "active_reconstruction_backend" in data
             assert set(data["supported_export_formats"]) == {"glb", "obj", "stl"}
 
     asyncio.run(_run())

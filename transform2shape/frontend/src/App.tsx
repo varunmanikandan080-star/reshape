@@ -8,6 +8,7 @@ import Studio from "./pages/Studio";
 import Creations from "./pages/Creations";
 import HowItWorks from "./pages/HowItWorks";
 import NotFound from "./pages/NotFound";
+import Login from "./pages/Login";
 import InteractionLayer from "./components/ui/InteractionLayer";
 
 export default function App() {
@@ -16,13 +17,15 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <InteractionLayer />
         <Routes>
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<Login />} />
+          <Route path="/home" element={<Landing />} />
           <Route path="/product" element={<Product />} />
           <Route path="/features" element={<Features />} />
           <Route path="/showcase" element={<Showcase />} />
           <Route path="/studio" element={<Studio />} />
           <Route path="/creations" element={<Creations />} />
           <Route path="/how-it-works" element={<HowItWorks />} />
+          <Route path="/login" element={<Login />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </MotionConfig>

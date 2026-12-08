@@ -1,0 +1,6 @@
+# Install a CUDA-enabled PyTorch build separately for the local GPU.
+omegaconf==2.3.0
+Pillow==10.1.0
+einops==0.7.0
+transformers==4.35.0
+huggingface-hub>=0.16.4,<0.18.0

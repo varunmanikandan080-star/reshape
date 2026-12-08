@@ -17,11 +17,15 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     MAX_UPLOAD_MB: int = 10
-    DEMO_MODE_FALLBACK: bool = True
+    DEMO_MODE_FALLBACK: bool = False
     DEVICE: str = "cuda"
+
+    RECONSTRUCTION_BACKEND: str = "auto"
 
     TRIPOSR_MODEL_ID: str = "stabilityai/TripoSR"
     TRIPOSR_REPO_PATH: str = str(BASE_DIR / "third_party" / "TripoSR")
+    SF3D_MODEL_ID: str = "stabilityai/stable-fast-3d"
+    SF3D_REPO_PATH: str = str(BASE_DIR / "third_party" / "SF3D")
 
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'transform2shape.db').as_posix()}"
 

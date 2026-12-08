@@ -67,12 +67,9 @@ def process_and_validate_mesh(raw_mesh_path: Path, output_glb_path: Path) -> Mes
         raise ValueError("Generated mesh contains non-finite (NaN/Inf) vertex coordinates.")
 
     # Safe cleanup
-    try:
-        mesh.update_faces(mesh.nondegenerate_faces())
-        mesh.update_faces(mesh.unique_faces())
-        mesh.remove_unreferenced_vertices()
-    except Exception:
-        pass
+    mesh.update_faces(mesh.nondegenerate_faces())
+    mesh.update_faces(mesh.unique_faces())
+    mesh.remove_unreferenced_vertices()
 
     if len(mesh.vertices) == 0 or len(mesh.faces) == 0:
         raise ValueError("Mesh became empty after degenerate face removal.")
@@ -99,20 +96,52 @@ def process_and_validate_mesh(raw_mesh_path: Path, output_glb_path: Path) -> Mes
 
     is_watertight = bool(mesh.is_watertight)
     is_winding_consistent = bool(mesh.is_winding_consistent)
+    is_volume = bool(mesh.is_volume)
     has_open_boundaries = not is_watertight
+    normalized_volume = round(float(abs(mesh.volume)), 4) if is_volume else 0.0
+    surface_area = round(float(mesh.area), 4)
+    print_ready = bool(is_watertight and is_winding_consistent and is_volume)
+
+    # DFM checks: overhang faces (>45 deg downward relative to +Y) and non-manifold edges
+    face_normals = mesh.face_normals
+    overhang_mask = face_normals[:, 1] < -0.7071
+    overhang_pct = round(float(np.mean(overhang_mask) * 100.0), 2) if len(face_normals) > 0 else 0.0
+    edges_sorted = np.sort(mesh.edges, axis=1)
+    _, edge_counts = np.unique(edges_sorted, axis=0, return_counts=True)
+    non_manifold_edges = int(np.sum(edge_counts > 2))
 
     warnings: list[str] = []
     if has_open_boundaries:
-        warnings.append("Mesh has open boundaries (not watertight). Inspect and repair before 3D printing.")
+        warnings.append("Mesh has open boundaries (not watertight). STL export will attempt hole-filling, but inspect before 3D printing.")
     if not is_winding_consistent:
         warnings.append("Mesh has inconsistent face winding.")
+    if non_manifold_edges > 0:
+        warnings.append(f"Mesh has {non_manifold_edges} non-manifold edge(s).")
 
     validation_status = "VALID" if not warnings else "VALID_WITH_WARNINGS"
     validation_details = {
         "is_watertight": is_watertight,
         "is_winding_consistent": is_winding_consistent,
+        "is_volume": is_volume,
         "has_open_boundaries": has_open_boundaries,
+        "normalized_volume": normalized_volume,
+        "surface_area": surface_area,
+        "print_ready": print_ready,
         "print_ready_guaranteed": False,
+        "dfm_checks": {
+            "overhang_face_pct": overhang_pct,
+            "non_manifold_edges": non_manifold_edges,
+        },
+        "geometry_checks": {
+            "finite_vertices": True,
+            "nonempty_surface": True,
+            "watertight": is_watertight,
+            "winding_consistent": is_winding_consistent,
+        },
+        "accuracy": {
+            "measured": False,
+            "reason": "A matching ground-truth 3D mesh is required to measure reconstruction accuracy.",
+        },
         "warnings": warnings,
     }
 

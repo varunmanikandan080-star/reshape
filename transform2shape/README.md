@@ -83,6 +83,15 @@ If TripoSR source/weights are not installed or your machine lacks sufficient VRA
 - Demo Mode generates real, procedural `.glb` meshes via Trimesh (`sculptural_vessel`, `minimalist_stool`, `torus_knot`, `mechanical_gear`) and runs them through the exact same mesh validation, SQLite persistence, Three.js viewer, and GLB/OBJ/STL export pipeline.
 - Demo assets are always clearly badged as **`DEMO SAMPLE · NOT AI-GENERATED`** and are never presented as AI reconstruction results.
 
+The `/login` page includes a demo-only sign-in:
+
+- Email: `demo@transform2shape.ai`
+- Password: `demo123`
+
+The demo login stores a session flag in the current browser tab only; it is not connected to backend authentication and does not protect application routes.
+
+The site root (`/`) opens the login page. After demo sign-in, visitors land on `/home`; the Home link in the navigation returns to the landing page.
+
 ---
 
 ## Running Tests

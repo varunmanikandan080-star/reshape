@@ -1,11 +1,39 @@
+from __future__ import annotations
+
 import importlib.util
+import threading
 from pathlib import Path
-from PIL import Image
+from typing import TYPE_CHECKING
+
+from PIL import Image, ImageOps
+
 from app.core.logging import logger
+
+if TYPE_CHECKING:
+    from rembg.sessions.base import BaseSession
+
+
+_REMBG_MODEL = "u2net"
+_rembg_session: BaseSession | None = None
+_session_lock = threading.Lock()
 
 
 def is_rembg_available() -> bool:
-    return importlib.util.find_spec("rembg") is not None
+    return all(
+        importlib.util.find_spec(module) is not None
+        for module in ("rembg", "onnxruntime")
+    )
+
+
+def _get_rembg_session() -> BaseSession:
+    global _rembg_session
+    if _rembg_session is None:
+        with _session_lock:
+            if _rembg_session is None:
+                from rembg import new_session
+
+                _rembg_session = new_session(_REMBG_MODEL)
+    return _rembg_session
 
 
 def remove_background_if_requested(
@@ -20,19 +48,38 @@ def remove_background_if_requested(
     if not remove_background:
         return input_path, None
 
-    if not is_rembg_available():
-        logger.warning("rembg requested but not available; falling back to preprocessed image.")
-        return input_path, "Background removal (rembg) is not available in this environment; using original foreground."
+    if output_path.suffix.lower() != ".png":
+        raise ValueError("Background removal output must use a .png file extension.")
+    if input_path.resolve() == output_path.resolve():
+        raise ValueError("Background removal must not overwrite the source image.")
 
-    try:
-        from rembg import remove as rembg_remove
-    except Exception as exc:
-        logger.warning("Failed to import rembg: %s", exc)
-        return input_path, f"Background removal unavailable ({exc}); using original foreground."
+    if not is_rembg_available():
+        message = (
+            "Background removal was requested, but rembg or onnxruntime is unavailable. "
+            "Install backend/requirements.txt or disable background removal."
+        )
+        logger.error(message)
+        raise RuntimeError(message)
+
+    from rembg import remove as rembg_remove
 
     with Image.open(input_path) as img:
-        rgba = img.convert("RGBA")
-        result = rembg_remove(rgba)
+        rgba = ImageOps.exif_transpose(img).convert("RGBA")
+        result = rembg_remove(rgba, session=_get_rembg_session())
+        if not isinstance(result, Image.Image):
+            raise TypeError(
+                f"rembg returned {type(result).__name__}; expected a PIL image."
+            )
+        result = result.convert("RGBA")
+        if result.size != rgba.size:
+            raise RuntimeError(
+                f"rembg changed image dimensions from {rgba.size} to {result.size}."
+            )
+        if result.getchannel("A").getextrema()[0] == 255:
+            raise RuntimeError(
+                "rembg produced no transparent pixels; the background was not removed."
+            )
+
         output_path.parent.mkdir(parents=True, exist_ok=True)
         result.save(output_path, format="PNG")
 

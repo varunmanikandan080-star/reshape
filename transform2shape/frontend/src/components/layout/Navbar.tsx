@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 
 export function BrandLogo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5 group focus:outline-none">
+    <Link to="/home" className="flex items-center gap-2.5 group focus:outline-none">
       <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] border border-white/10 group-hover:border-violet-400/50 transition-colors">
         <svg viewBox="0 0 40 40" className="h-6 w-6" fill="none" aria-hidden="true">
           <defs>
@@ -43,7 +43,6 @@ export function BrandLogo() {
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [signInOpen, setSignInOpen] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
@@ -70,6 +69,14 @@ export default function Navbar() {
           <BrandLogo />
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+            <Link
+              to="/home"
+              aria-current={location.pathname === "/home" ? "page" : undefined}
+              className={`relative hover:text-white transition-colors ${location.pathname === "/home" ? "text-white" : ""}`}
+            >
+              Home
+              {location.pathname === "/home" && <motion.span layoutId="active-nav" className="absolute -bottom-[22px] left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-violet-400 to-cyan-300" />}
+            </Link>
             <Link
               to="/product"
               aria-current={location.pathname === "/product" || location.pathname === "/features" ? "page" : undefined}
@@ -109,13 +116,12 @@ export default function Navbar() {
           </nav>
 
           <div className="hidden md:flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSignInOpen(true)}
+            <Link
+              to="/login"
               className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.05] transition-colors"
             >
               Sign In
-            </button>
+            </Link>
             <Link
               to="/studio"
               data-magnetic
@@ -147,6 +153,9 @@ export default function Navbar() {
             className="md:hidden overflow-hidden border-t border-white/[0.08] bg-[#07080d]/95 px-4 py-4 backdrop-blur-xl"
           >
           <div className="space-y-3">
+            <Link to="/home" className="block py-2 text-sm text-slate-300 hover:text-white">
+              Home
+            </Link>
             <Link to="/product" className="block py-2 text-sm text-slate-300 hover:text-white">
               Product & Features
             </Link>
@@ -160,13 +169,12 @@ export default function Navbar() {
               My Creations
             </Link>
             <div className="pt-3 border-t border-white/[0.08] flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setSignInOpen(true)}
+              <Link
+                to="/login"
                 className="flex-1 rounded-lg border border-white/10 py-2 text-sm text-slate-300 hover:text-white"
               >
                 Sign In
-              </button>
+              </Link>
               <Link
                 to="/studio"
                 data-magnetic
@@ -181,41 +189,6 @@ export default function Navbar() {
         </AnimatePresence>
       </header>
 
-      {signInOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="glass-panel max-w-md w-full rounded-2xl p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-display text-lg font-semibold text-white">Local MVP Workspace</h3>
-              <button
-                type="button"
-                onClick={() => setSignInOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-sm text-slate-300 leading-relaxed mb-5">
-              Transform2Shape MVP runs directly in your local workspace with SQLite persistence—no account or sign-in is required to upload images, generate 3D models, or export meshes.
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setSignInOpen(false)}
-                className="rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-300 hover:text-white"
-              >
-                Close
-              </button>
-              <Link
-                to="/studio"
-                onClick={() => setSignInOpen(false)}
-                className="rounded-lg bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-2 text-sm font-medium text-white"
-              >
-                Open 3D Studio
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

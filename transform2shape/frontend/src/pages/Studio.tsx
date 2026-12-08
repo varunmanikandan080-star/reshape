@@ -16,7 +16,7 @@ import {
   getModelMetadata,
   resolveApiUrl,
   startGeneration,
-  uploadImage,
+  uploadImages,
 } from "../services/api";
 import { useJobPolling } from "../hooks/useJobPolling";
 import type {
@@ -68,7 +68,7 @@ export default function Studio() {
   const [backendState, setBackendState] = useState<ServiceState>("checking");
   const [rendererState, setRendererState] = useState<ServiceState>("checking");
   const [modelLoadState, setModelLoadState] = useState<ModelLoadState>("idle");
-  const [uploadedImage, setUploadedImage] = useState<UploadImageResponse | null>(null);
+  const [uploadedImages, setUploadedImages] = useState<UploadImageResponse[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("standard");
   const [demoMode, setDemoMode] = useState(false);
@@ -128,13 +128,16 @@ export default function Studio() {
     }
   }, [searchParams, addToast]);
 
-  const handleFileSelected = async (file: File) => {
+  const handleFilesSelected = async (files: File[], append = false) => {
     setIsUploading(true);
     setErrorMessage(null);
     try {
-      const res = await uploadImage(file);
-      setUploadedImage(res);
-      addToast("success", `Uploaded ${res.filename} (${res.width}×${res.height})`);
+      const uploaded = await uploadImages(files);
+      setUploadedImages((previous) => (append ? [...previous, ...uploaded] : uploaded));
+      addToast(
+        "success",
+        uploaded.length > 1 ? `Uploaded ${uploaded.length} views for multi-view reconstruction` : `Uploaded ${uploaded[0].filename} (${uploaded[0].width}×${uploaded[0].height})`,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Upload failed";
       addToast("error", msg);
@@ -149,7 +152,8 @@ export default function Studio() {
     setCurrentStage("Submitting job...");
     try {
       const res = await startGeneration({
-        image_id: uploadedImage?.image_id,
+        image_id: uploadedImages[0]?.image_id,
+        image_ids: uploadedImages.map((image) => image.image_id),
         remove_background: true,
         quality_preset: qualityPreset,
         demo_mode: demoMode,
@@ -209,7 +213,7 @@ export default function Studio() {
     jobStatus === "GENERATING" ||
     jobStatus === "POSTPROCESSING";
 
-  const canGenerate = demoMode || Boolean(uploadedImage);
+  const canGenerate = demoMode || uploadedImages.length > 0;
 
   const aiEngineState: ServiceState =
     backendState !== "ready"
@@ -276,10 +280,11 @@ export default function Studio() {
             transition={{ duration: 0.4, ease: "easeOut" }}
           >
             <UploadPanel
-              uploadedImage={uploadedImage}
+              uploadedImages={uploadedImages}
               isUploading={isUploading}
-              onFileSelected={handleFileSelected}
-              onRemoveImage={() => setUploadedImage(null)}
+              onFilesSelected={handleFilesSelected}
+              onRemoveImage={(imageId) => setUploadedImages((previous) => previous.filter((image) => image.image_id !== imageId))}
+              onClearImages={() => setUploadedImages([])}
               onValidationError={(msg) => addToast("error", msg)}
             />
           </motion.div>
@@ -328,7 +333,7 @@ export default function Studio() {
             <ProcessingStatus
               jobStatus={jobStatus}
               currentStage={currentStage}
-              hasUploadedImage={Boolean(uploadedImage)}
+               hasUploadedImage={Boolean(uploadedImages.length)}
               demoMode={demoMode}
               modelLoadState={modelLoadState}
             />

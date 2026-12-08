@@ -23,6 +23,7 @@ export interface UploadImageResponse {
 
 export interface GenerateRequest {
   image_id?: string;
+  image_ids?: string[];
   model_name?: string;
   remove_background: boolean;
   quality_preset: QualityPreset;

@@ -26,5 +26,13 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def init_db() -> None:
+    from sqlalchemy import text
     from app.db import models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    if settings.DATABASE_URL.startswith("sqlite"):
+        with engine.begin() as conn:
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(generation_jobs)"))}
+            if "image_ids" not in cols:
+                conn.execute(text("ALTER TABLE generation_jobs ADD COLUMN image_ids TEXT"))
+            if "text_prompt" not in cols:
+                conn.execute(text("ALTER TABLE generation_jobs ADD COLUMN text_prompt TEXT"))

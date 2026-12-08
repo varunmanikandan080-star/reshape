@@ -29,6 +29,8 @@ class GenerationJob(Base):
 
     id = Column(String(64), primary_key=True, index=True)
     image_id = Column(String(64), ForeignKey("uploaded_images.id", ondelete="SET NULL"), nullable=True)
+    image_ids = Column(Text, nullable=True)  # JSON list of image IDs for multi-view
+    text_prompt = Column(Text, nullable=True)
     status = Column(String(32), nullable=False, default="QUEUED")
     current_stage = Column(String(128), nullable=False, default="Queued for processing")
     quality_preset = Column(String(32), nullable=False, default="standard")

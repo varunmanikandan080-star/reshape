@@ -45,6 +45,17 @@ export async function uploadImage(file: File): Promise<UploadImageResponse> {
   return handleResponse<UploadImageResponse>(res);
 }
 
+export async function uploadImages(files: File[]): Promise<UploadImageResponse[]> {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  const res = await fetch(`${API_BASE}/api/upload/multiple`, {
+    method: "POST",
+    body: form,
+  });
+  const data = await handleResponse<{ images: UploadImageResponse[]; count: number }>(res);
+  return data.images;
+}
+
 export async function previewPreprocess(
   imageId: string,
   removeBackground: boolean
