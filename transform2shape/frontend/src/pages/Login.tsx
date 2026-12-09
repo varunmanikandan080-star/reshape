@@ -1,33 +1,73 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, LockKeyhole, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, LockKeyhole, UserPlus } from "lucide-react";
 import { motion } from "framer-motion";
 import { BrandLogo } from "../components/layout/Navbar";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { resolveApiUrl } from "../services/api";
 
+const USER_SESSION_KEY = "transform2shape-user";
 const DEMO_EMAIL = "demo@transform2shape.ai";
 const DEMO_PASSWORD = "demo123";
-const DEMO_SESSION_KEY = "transform2shape-demo-session";
 
 export default function Login() {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const enterDemo = () => {
-    sessionStorage.setItem(DEMO_SESSION_KEY, "active");
+    localStorage.setItem(
+      USER_SESSION_KEY,
+      JSON.stringify({
+        user: { id: "demo", name: "Demo User", email: DEMO_EMAIL },
+        token: "demo-session",
+      }),
+    );
     navigate("/home", { replace: true });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (email.trim().toLowerCase() !== DEMO_EMAIL || password !== DEMO_PASSWORD) {
-      setError("Use the demo account details shown below. No other sign-in method is configured.");
+    setError(null);
+    if (
+      mode === "login" &&
+      email.trim().toLowerCase() === DEMO_EMAIL &&
+      password === DEMO_PASSWORD
+    ) {
+      enterDemo();
       return;
     }
-    enterDemo();
+    setLoading(true);
+    try {
+      const endpoint = resolveApiUrl(
+        mode === "register" ? "/api/auth/register" : "/api/auth/login",
+      );
+      const body =
+        mode === "register"
+          ? { name: name.trim(), email: email.trim(), password }
+          : { email: email.trim(), password };
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!res.ok || !data?.user) {
+        throw new Error(data?.detail || data?.message || `Auth failed (${res.status})`);
+      }
+      localStorage.setItem(USER_SESSION_KEY, JSON.stringify(data));
+      navigate("/home", { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Authentication failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -76,17 +116,68 @@ export default function Login() {
 
           <div className="mb-3 text-center">
             <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-xl border border-violet-300/25 bg-violet-400/10 text-violet-200">
-              <LockKeyhole className="h-4 w-4" />
+              {mode === "register" ? <UserPlus className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}
             </div>
             <h1 id="login-title" className="font-display text-2xl font-semibold tracking-tight">
-              Welcome back
+              {mode === "register" ? "Create account" : "Welcome back"}
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
-              Sign in to open your Transform2Shape workspace.
+              {mode === "register"
+                ? "Create your Transform2Shape account to get started."
+                : "Sign in to open your Transform2Shape workspace."}
             </p>
           </div>
 
+          <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#080D19]/60 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError(null);
+              }}
+              className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+                mode === "login"
+                  ? "bg-violet-500/25 text-white border border-violet-300/30"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setError(null);
+              }}
+              className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+                mode === "register"
+                  ? "bg-cyan-500/25 text-white border border-cyan-300/30"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
           <form className="space-y-2" onSubmit={handleSubmit}>
+            {mode === "register" && (
+              <div>
+                <label htmlFor="login-name" className="mb-1 block text-sm font-medium text-slate-200">
+                  Full name
+                </label>
+                <input
+                  id="login-name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  minLength={2}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-[#080D19]/75 px-4 py-2 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-violet-300/50 focus:ring-2 focus:ring-violet-400/15"
+                  placeholder="Your name"
+                />
+              </div>
+            )}
             <div>
               <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-200">
                 Email address
@@ -127,24 +218,21 @@ export default function Login() {
 
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
+              disabled={loading}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:brightness-110 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
             >
-              Sign In
+              {loading ? "Please wait..." : mode === "register" ? "Create Account" : "Sign In"}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          <div className="my-2 flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">
+          <div className="my-2.5 flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">
             <span className="h-px flex-1 bg-white/10" />
-            Demo access
+            Or quick demo
             <span className="h-px flex-1 bg-white/10" />
           </div>
 
           <div className="mb-2 rounded-xl border border-white/[0.1] bg-white/[0.04] p-2.5 text-xs">
-            <p className="mb-1 flex items-center gap-2 font-medium text-slate-100">
-              <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-              Demo account credentials
-            </p>
             <div className="grid grid-cols-2 gap-2">
               <p className="min-w-0 text-slate-400">
                 Email
@@ -164,10 +252,6 @@ export default function Login() {
           >
             Continue with Demo Account
           </button>
-
-          <p className="mt-2 text-center text-[10px] leading-relaxed text-slate-400">
-            Demo-only access. Authentication is stored in this browser session.
-          </p>
         </motion.section>
 
         <motion.div

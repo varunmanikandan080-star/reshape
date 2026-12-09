@@ -65,7 +65,18 @@ def remove_background_if_requested(
 
     with Image.open(input_path) as img:
         rgba = ImageOps.exif_transpose(img).convert("RGBA")
-        result = rembg_remove(rgba, session=_get_rembg_session())
+        try:
+            # rembg downloads the u2net weights lazily. Network, proxy, or
+            # certificate failures should not make the whole 3D pipeline fail.
+            result = rembg_remove(rgba, session=_get_rembg_session())
+        except Exception as exc:
+            warning = (
+                "Background removal was skipped because the rembg model could not be "
+                f"loaded ({type(exc).__name__}). Continuing with the preprocessed image."
+            )
+            logger.warning("%s: %s", warning, exc)
+            return input_path, warning
+
         if not isinstance(result, Image.Image):
             raise TypeError(
                 f"rembg returned {type(result).__name__}; expected a PIL image."

@@ -16,7 +16,7 @@ import {
   getModelMetadata,
   resolveApiUrl,
   startGeneration,
-  uploadImages,
+  uploadImage,
 } from "../services/api";
 import { useJobPolling } from "../hooks/useJobPolling";
 import type {
@@ -71,8 +71,8 @@ export default function Studio() {
   const [uploadedImages, setUploadedImages] = useState<UploadImageResponse[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("standard");
-  const [demoMode, setDemoMode] = useState(false);
-  const [demoSampleId, setDemoSampleId] = useState("sculptural_vessel");
+  const [inputMode, setInputMode] = useState<"image" | "text">("image");
+  const [textPrompt, setTextPrompt] = useState("");
 
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
@@ -103,9 +103,6 @@ export default function Studio() {
       .then((caps) => {
         setCapabilities(caps);
         setBackendState("ready");
-        if (!caps.triposr_available && caps.demo_mode_fallback) {
-          setDemoMode(true);
-        }
       })
       .catch(() => {
         setBackendState("offline");
@@ -132,11 +129,25 @@ export default function Studio() {
     setIsUploading(true);
     setErrorMessage(null);
     try {
-      const uploaded = await uploadImages(files);
-      setUploadedImages((previous) => (append ? [...previous, ...uploaded] : uploaded));
+      const uploaded: UploadImageResponse[] = [];
+      for (const file of files) {
+        const res = await uploadImage(file);
+        uploaded.push(res);
+      }
+      setUploadedImages((prev) => (append ? [...prev, ...uploaded] : uploaded));
+      if (!append) {
+        setModel(null);
+        setJobId(null);
+        setJobStatus(null);
+        setCurrentStage("");
+        setSearchParams({}, { replace: true });
+      }
+      setInputMode("image");
       addToast(
         "success",
-        uploaded.length > 1 ? `Uploaded ${uploaded.length} views for multi-view reconstruction` : `Uploaded ${uploaded[0].filename} (${uploaded[0].width}×${uploaded[0].height})`,
+        uploaded.length > 1
+          ? `Uploaded ${uploaded.length} views for multi-view 3D reconstruction`
+          : `Uploaded ${uploaded[0].filename} (${uploaded[0].width}×${uploaded[0].height})`,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Upload failed";
@@ -151,14 +162,22 @@ export default function Studio() {
     setJobStatus("QUEUED");
     setCurrentStage("Submitting job...");
     try {
-      const res = await startGeneration({
-        image_id: uploadedImages[0]?.image_id,
-        image_ids: uploadedImages.map((image) => image.image_id),
-        remove_background: true,
-        quality_preset: qualityPreset,
-        demo_mode: demoMode,
-        demo_sample_id: demoMode ? demoSampleId : undefined,
-      });
+      const res = await startGeneration(
+        inputMode === "text"
+          ? {
+              text_prompt: textPrompt.trim(),
+              remove_background: true,
+              quality_preset: qualityPreset,
+              demo_mode: false,
+            }
+          : {
+              image_id: uploadedImages[0]?.image_id,
+              image_ids: uploadedImages.map((img) => img.image_id),
+              remove_background: true,
+              quality_preset: qualityPreset,
+              demo_mode: false,
+            },
+      );
       setJobId(res.job_id);
       setJobStatus(res.status);
       setCurrentStage(res.current_stage);
@@ -213,12 +232,15 @@ export default function Studio() {
     jobStatus === "GENERATING" ||
     jobStatus === "POSTPROCESSING";
 
-  const canGenerate = demoMode || uploadedImages.length > 0;
+  const canGenerate =
+    inputMode === "text"
+      ? Boolean(textPrompt.trim().length > 0 && capabilities?.triposr_available)
+      : Boolean(uploadedImages.length > 0 && backendState === "ready");
 
   const aiEngineState: ServiceState =
     backendState !== "ready"
       ? backendState
-      : capabilities?.triposr_available || capabilities?.demo_mode_fallback
+      : capabilities?.triposr_available || uploadedImages.length > 0
       ? "ready"
       : "offline";
   const aiEngineLabel =
@@ -226,10 +248,12 @@ export default function Studio() {
       ? "AI Engine Checking"
       : backendState === "offline"
       ? "AI Engine Unavailable"
+      : capabilities?.blip3d_available
+      ? "BLIP-3D Ready"
       : capabilities?.triposr_available
       ? "AI Engine Ready"
-      : capabilities?.demo_mode_fallback
-      ? "Demo Engine Available"
+      : uploadedImages.length > 0
+      ? "Image Fallback Ready"
       : "AI Engine Unavailable";
 
   return (
@@ -283,8 +307,10 @@ export default function Studio() {
               uploadedImages={uploadedImages}
               isUploading={isUploading}
               onFilesSelected={handleFilesSelected}
-              onRemoveImage={(imageId) => setUploadedImages((previous) => previous.filter((image) => image.image_id !== imageId))}
-              onClearImages={() => setUploadedImages([])}
+              onRemoveImageAt={(id) =>
+                setUploadedImages((prev) => prev.filter((img) => img.image_id !== id))
+              }
+              onClearAll={() => setUploadedImages([])}
               onValidationError={(msg) => addToast("error", msg)}
             />
           </motion.div>
@@ -316,10 +342,11 @@ export default function Studio() {
               capabilities={capabilities}
               qualityPreset={qualityPreset}
               onChangeQuality={setQualityPreset}
-              demoMode={demoMode}
-              onChangeDemoMode={setDemoMode}
-              demoSampleId={demoSampleId}
-              onChangeDemoSampleId={setDemoSampleId}
+              inputMode={inputMode}
+              onChangeInputMode={setInputMode}
+              textPrompt={textPrompt}
+              onChangeTextPrompt={setTextPrompt}
+              imageCount={uploadedImages.length}
               canGenerate={canGenerate}
               isGenerating={isGenerating}
               errorMessage={errorMessage}
@@ -333,8 +360,8 @@ export default function Studio() {
             <ProcessingStatus
               jobStatus={jobStatus}
               currentStage={currentStage}
-               hasUploadedImage={Boolean(uploadedImages.length)}
-              demoMode={demoMode}
+              hasUploadedImage={uploadedImages.length > 0 || (inputMode === "text" && textPrompt.trim().length > 0)}
+              demoMode={false}
               modelLoadState={modelLoadState}
             />
           </div>

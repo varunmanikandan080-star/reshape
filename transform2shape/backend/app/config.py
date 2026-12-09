@@ -18,9 +18,15 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
     MAX_UPLOAD_MB: int = 10
     DEMO_MODE_FALLBACK: bool = False
-    DEVICE: str = "cuda"
+    DEVICE: str = "cpu"
 
     RECONSTRUCTION_BACKEND: str = "auto"
+
+    BLIP3D_REPO_PATH: str = str(BASE_DIR / "third_party" / "BLIP-3D")
+    BLIP3D_SS_CHECKPOINT: str = ""
+    BLIP3D_SHAPE_CHECKPOINT: str = ""
+    BLIP3D_TEX_CHECKPOINT: str = ""
+    BLIP3D_DEVICE: str = "cpu"
 
     TRIPOSR_MODEL_ID: str = "stabilityai/TripoSR"
     TRIPOSR_REPO_PATH: str = str(BASE_DIR / "third_party" / "TripoSR")

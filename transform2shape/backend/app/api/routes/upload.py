@@ -8,7 +8,7 @@ from app.config import settings
 from app.core.errors import NotFoundError
 from app.db.database import get_db
 from app.db.models import UploadedImage
-from app.schemas.job import UploadImageResponse, UploadImagesResponse
+from app.schemas.job import UploadImageResponse
 from app.services.background_removal import remove_background_if_requested
 from app.services.image_validation import validate_upload_file
 from app.services.opencv_preprocess import preprocess_image_opencv
@@ -16,8 +16,11 @@ from app.services.opencv_preprocess import preprocess_image_opencv
 router = APIRouter(tags=["upload"])
 
 
-async def _save_uploaded_image(file: UploadFile, db: Session) -> UploadImageResponse:
-    """Validate, persist, and register one uploaded image."""
+@router.post("/api/upload", response_model=UploadImageResponse)
+async def upload_image(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
     file_bytes = await file.read()
     image_id, ext, width, height, warnings = validate_upload_file(
         filename=file.filename or "",
@@ -40,7 +43,7 @@ async def _save_uploaded_image(file: UploadFile, db: Session) -> UploadImageResp
         warnings=json.dumps(warnings),
     )
     db.add(record)
-    db.flush()
+    db.commit()
 
     return UploadImageResponse(
         image_id=image_id,
@@ -52,41 +55,6 @@ async def _save_uploaded_image(file: UploadFile, db: Session) -> UploadImageResp
         warnings=warnings,
         preview_url=f"/api/uploads/{image_id}",
     )
-
-
-@router.post("/api/upload", response_model=UploadImageResponse)
-async def upload_image(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-):
-    response = await _save_uploaded_image(file, db)
-    db.commit()
-    return response
-
-
-@router.post("/api/upload/multiple", response_model=UploadImagesResponse)
-async def upload_images(
-    files: list[UploadFile] = File(...),
-    db: Session = Depends(get_db),
-):
-    """Upload multiple validated images in one multipart request.
-
-    The returned image IDs can be passed together as ``image_ids`` to
-    ``POST /api/generate`` for multi-view reconstruction.
-    """
-    if not files:
-        raise ValueError("At least one image file is required.")
-
-    responses = []
-    try:
-        for file in files:
-            responses.append(await _save_uploaded_image(file, db))
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
-    return UploadImagesResponse(images=responses, count=len(responses))
 
 
 @router.get("/api/uploads/{image_id}")

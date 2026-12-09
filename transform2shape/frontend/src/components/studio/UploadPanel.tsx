@@ -9,8 +9,8 @@ interface UploadPanelProps {
   uploadedImages: UploadImageResponse[];
   isUploading: boolean;
   onFilesSelected: (files: File[], append?: boolean) => void;
-  onRemoveImage: (imageId: string) => void;
-  onClearImages: () => void;
+  onRemoveImageAt: (imageId: string) => void;
+  onClearAll: () => void;
   onValidationError: (msg: string) => void;
 }
 
@@ -18,8 +18,8 @@ export default function UploadPanel({
   uploadedImages,
   isUploading,
   onFilesSelected,
-  onRemoveImage,
-  onClearImages,
+  onRemoveImageAt,
+  onClearAll,
   onValidationError,
 }: UploadPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -34,20 +34,21 @@ export default function UploadPanel({
 
   const handleFiles = (files: FileList | null, append = false) => {
     if (!files || files.length === 0) return;
-    const selectedFiles = Array.from(files);
-    for (const file of selectedFiles) {
+    const validFiles: File[] = [];
+    for (const file of Array.from(files)) {
       const err = validateClientImageFile(file);
       if (err) {
         onValidationError(err);
         return;
       }
+      validFiles.push(file);
     }
     if (!append) {
       setProcessedPreviewUrl(null);
       setShowingProcessed(false);
       setPreprocessWarning(null);
     }
-    onFilesSelected(selectedFiles, append);
+    onFilesSelected(validFiles, append);
   };
 
   const handleGeneratePreprocessPreview = async () => {
@@ -87,9 +88,9 @@ export default function UploadPanel({
             <button
               type="button"
               onClick={() => addMoreRef.current?.click()}
-              aria-label="Add additional image view"
+              aria-label="Add additional view"
               className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-mono text-cyan-200 hover:bg-cyan-400/10 transition-colors"
-              title="Add image view"
+              title="Add multi-view angle"
             >
               <Plus className="h-3.5 w-3.5" />
               Add View
@@ -99,7 +100,7 @@ export default function UploadPanel({
               onClick={() => inputRef.current?.click()}
               aria-label="Replace uploaded image"
               className="rounded-lg p-1.5 text-slate-400 hover:bg-violet-400/10 hover:text-violet-100 transition-colors"
-              title="Replace image"
+              title="Replace image(s)"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
@@ -108,11 +109,11 @@ export default function UploadPanel({
               onClick={() => {
                 setProcessedPreviewUrl(null);
                 setShowingProcessed(false);
-                onClearImages();
+                onClearAll();
               }}
-              aria-label="Remove uploaded image"
+              aria-label="Remove uploaded images"
               className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300 transition-colors"
-              title="Remove image"
+              title="Remove all"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -126,7 +127,7 @@ export default function UploadPanel({
         multiple
         accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
         className="hidden"
-        onChange={(e) => handleFiles(e.target.files)}
+        onChange={(e) => handleFiles(e.target.files, false)}
       />
       <input
         ref={addMoreRef}
@@ -170,9 +171,9 @@ export default function UploadPanel({
             <UploadCloud className="h-6 w-6" strokeWidth={1.7} />
           </div>
           <p className="text-base font-medium text-white">
-            {isUploading ? "Validating & uploading..." : "Drag & drop object photos"}
+            {isUploading ? "Validating & uploading..." : "Drag & drop 1 or more object photos"}
           </p>
-          <p className="mt-1 text-sm text-slate-400">or click to browse one or more files</p>
+          <p className="mt-1 text-sm text-slate-400">or click to browse multiple images</p>
           <p className="mt-3 text-xs font-mono text-slate-400">JPG, JPEG, PNG, WEBP · Max 10 MB</p>
         </div>
       ) : (
@@ -187,29 +188,6 @@ export default function UploadPanel({
               {showingProcessed ? "PROCESSED PREVIEW" : "ORIGINAL"}
             </span>
           </div>
-
-          {uploadedImages.length > 1 && (
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-mono text-cyan-200">
-                MULTI-VIEW INPUT ({uploadedImages.length} VIEWS)
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {uploadedImages.map((image, index) => (
-                  <div key={image.image_id} className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#08090f]">
-                    <img src={resolveApiUrl(image.preview_url)} alt={`View ${index + 1}`} className="h-full w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => onRemoveImage(image.image_id)}
-                      aria-label={`Remove view ${index + 1}`}
-                      className="absolute top-0.5 right-0.5 rounded bg-black/75 p-0.5 text-slate-300 hover:text-rose-300"
-                    >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Before / After toggle */}
           <div className="flex items-center gap-2">
@@ -244,6 +222,40 @@ export default function UploadPanel({
               {previewLoading ? "Processing..." : processedPreviewUrl ? "Processed" : "Preview Prep"}
             </button>
           </div>
+
+          {/* Multi-view strip */}
+          {uploadedImages.length > 1 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-cyan-200">
+                <span>IMAGE INPUTS ({uploadedImages.length})</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-400">
+                TripoSR uses only the first photo as its 3D reference; extra photos are not fused. Put your clearest front view first.
+              </p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {uploadedImages.map((img, idx) => (
+                  <div
+                    key={img.image_id}
+                    className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#08090f]"
+                  >
+                    <img
+                      src={resolveApiUrl(img.preview_url)}
+                      alt={`View ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onRemoveImageAt(img.image_id)}
+                      aria-label={`Remove view ${idx + 1}`}
+                      className="absolute top-0.5 right-0.5 rounded bg-black/75 p-0.5 text-slate-300 hover:text-rose-300"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* File metadata */}
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 text-sm space-y-1.5">

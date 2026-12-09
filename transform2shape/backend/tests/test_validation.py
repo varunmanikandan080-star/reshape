@@ -62,24 +62,6 @@ def test_accept_valid_image_with_warnings():
     asyncio.run(_run())
 
 
-def test_accept_multiple_images_for_multiview_generation():
-    async def _run():
-        init_db()
-        files = [
-            ("files", ("front.png", _make_png_bytes(color=(140, 160, 200)), "image/png")),
-            ("files", ("side.png", _make_png_bytes(color=(160, 140, 200)), "image/png")),
-        ]
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            res = await client.post("/api/upload/multiple", files=files)
-            assert res.status_code == 200
-            data = res.json()
-            assert data["count"] == 2
-            assert len(data["images"]) == 2
-            assert all(item["image_id"] for item in data["images"])
-
-    asyncio.run(_run())
-
-
 def test_mesh_quality_checks_are_not_reported_as_accuracy(tmp_path):
     source_path = tmp_path / "source.glb"
     output_path = tmp_path / "processed.glb"

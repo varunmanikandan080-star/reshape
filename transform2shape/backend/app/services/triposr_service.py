@@ -6,7 +6,9 @@ import threading
 from pathlib import Path
 from types import ModuleType
 from typing import Literal
+import numpy as np
 from PIL import Image, ImageOps
+import trimesh
 
 from app.config import settings
 from app.core.errors import InferenceUnavailableError
@@ -207,6 +209,18 @@ class TripoSRService:
                 return Image.alpha_composite(background, rgba).convert("RGB")
             return img.convert("RGB")
 
+    def _orient_mesh_for_viewer(self, mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+        self._ensure_repo_on_path()
+        try:
+            from tsr.utils import to_gradio_3d_orientation
+        except ImportError as exc:
+            raise InferenceUnavailableError(
+                "The TripoSR viewer-orientation utility is unavailable in the source checkout."
+            ) from exc
+        mesh = to_gradio_3d_orientation(mesh)
+        mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [0, 1, 0]))
+        return mesh
+
     def _reconstruct_locked(
         self,
         processed_image_paths: list[Path],
@@ -252,7 +266,8 @@ class TripoSRService:
             raise RuntimeError("TripoSR returned no meshes.")
 
         raw_output_path.parent.mkdir(parents=True, exist_ok=True)
-        meshes[0].export(str(raw_output_path))
+        oriented_mesh = self._orient_mesh_for_viewer(meshes[0])
+        oriented_mesh.export(str(raw_output_path))
         return raw_output_path
 
 

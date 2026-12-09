@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Download } from "lucide-react";
 import { getExportUrl } from "../../services/api";
 
@@ -9,13 +10,15 @@ interface ExportPanelProps {
 const FORMATS: { id: "glb" | "obj" | "stl"; label: string; note: string }[] = [
   { id: "glb", label: "GLB", note: "Preferred · Preserves color" },
   { id: "obj", label: "OBJ", note: "Standard mesh" },
-  { id: "stl", label: "STL", note: "Geometry only" },
+  { id: "stl", label: "STL", note: "Z-up · Print scale (mm)" },
 ];
 
 export default function ExportPanel({ modelId, supportedFormats }: ExportPanelProps) {
+  const [scaleMm, setScaleMm] = useState<number>(100);
+
   return (
     <section className="studio-panel rounded-xl p-4 sm:p-5 space-y-3 h-full" aria-labelledby="model-extraction-title">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-xs font-mono font-medium text-violet-200 ring-1 ring-violet-300/25">
             03
@@ -24,6 +27,24 @@ export default function ExportPanel({ modelId, supportedFormats }: ExportPanelPr
             Model Extraction
           </h2>
         </div>
+
+        <label className="flex items-center gap-1.5 text-[11px] font-mono text-slate-300">
+          <span>STL Size (mm)</span>
+          <input
+            type="number"
+            min={1}
+            max={5000}
+            step={5}
+            value={scaleMm}
+            onChange={(e) => {
+              const parsed = Number(e.target.value);
+              if (Number.isFinite(parsed)) {
+                setScaleMm(Math.min(5000, Math.max(1, parsed)));
+              }
+            }}
+            className="w-16 rounded-md border border-slate-300/15 bg-[#080D19]/70 px-2 py-1 text-right text-xs font-mono text-white focus:border-violet-400/50 focus:outline-none"
+          />
+        </label>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
@@ -34,7 +55,7 @@ export default function ExportPanel({ modelId, supportedFormats }: ExportPanelPr
           return (
             <a
               key={fmt.id}
-              href={modelId ? getExportUrl(modelId, fmt.id) : undefined}
+              href={modelId ? getExportUrl(modelId, fmt.id, fmt.id === "stl" ? scaleMm : undefined) : undefined}
               download
               aria-disabled={disabled}
               tabIndex={disabled ? -1 : undefined}

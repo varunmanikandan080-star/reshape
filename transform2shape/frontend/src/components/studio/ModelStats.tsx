@@ -44,6 +44,9 @@ export default function ModelStats({ model }: ModelStatsProps) {
               Model Diagnostics
             </h2>
             <p className="mt-0.5 text-xs text-slate-300">{model.model_name}</p>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Mesh integrity checks only; this is not a reconstruction-accuracy score.
+            </p>
           </div>
           {model.is_demo && (
             <span className="rounded bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 text-xs font-mono text-amber-300">

@@ -11,6 +11,7 @@ from app.core import job_manager
 from app.core.job_manager import run_generation_job
 from app.db.database import init_db
 from app.main import app
+from app.services.mesh_stats import process_and_validate_mesh
 
 
 def test_demo_mode_is_rejected():
@@ -31,6 +32,22 @@ def test_demo_mode_is_rejected():
             assert res.status_code == 422
 
     asyncio.run(_run())
+
+
+def test_mesh_validation_corrects_reversed_watertight_mesh(tmp_path: Path):
+    raw_path = tmp_path / "reversed.glb"
+    output_path = tmp_path / "normalized.glb"
+    mesh = trimesh.creation.box()
+    mesh.invert()
+    raw_path.write_bytes(mesh.export(file_type="glb"))
+
+    result = process_and_validate_mesh(raw_path, output_path)
+    normalized = trimesh.load(str(output_path), force="mesh")
+
+    assert normalized.is_watertight
+    assert normalized.is_winding_consistent
+    assert normalized.is_volume
+    assert result.validation_details["print_ready"] is True
 
 
 def test_generation_export_and_delete(monkeypatch: pytest.MonkeyPatch):
@@ -115,20 +132,8 @@ def test_generation_export_and_delete(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_multiview_and_text_to_3d_routing(monkeypatch: pytest.MonkeyPatch):
-    multiview_calls: list[int] = []
+    reconstruction_inputs: list[Path] = []
     text_prompts: list[str] = []
-
-    def fake_multiview(
-        *,
-        processed_image_paths: list[Path],
-        raw_output_path: Path,
-        quality_preset: str = "standard",
-    ) -> Path:
-        multiview_calls.append(len(processed_image_paths))
-        raw_output_path.parent.mkdir(parents=True, exist_ok=True)
-        mesh = trimesh.creation.box(extents=[1.0, 1.0, 1.0])
-        raw_output_path.write_bytes(mesh.export(file_type="glb"))
-        return raw_output_path
 
     def fake_single(
         *,
@@ -136,6 +141,7 @@ def test_multiview_and_text_to_3d_routing(monkeypatch: pytest.MonkeyPatch):
         raw_output_path: Path,
         quality_preset: str = "standard",
     ) -> Path:
+        reconstruction_inputs.append(processed_image_path)
         raw_output_path.parent.mkdir(parents=True, exist_ok=True)
         mesh = trimesh.creation.box(extents=[1.0, 1.0, 1.0])
         raw_output_path.write_bytes(mesh.export(file_type="glb"))
@@ -148,8 +154,18 @@ def test_multiview_and_text_to_3d_routing(monkeypatch: pytest.MonkeyPatch):
         return output_path
 
     monkeypatch.setattr(job_manager, "select_reconstruction_backend", lambda: "triposr")
-    monkeypatch.setattr(job_manager.triposr_service, "reconstruct_multiview", fake_multiview)
     monkeypatch.setattr(job_manager.triposr_service, "reconstruct", fake_single)
+    monkeypatch.setattr(
+        job_manager.triposr_service,
+        "reconstruct_multiview",
+        lambda **kwargs: pytest.fail("TripoSR must use a single primary view"),
+    )
+    monkeypatch.setattr(
+        job_manager,
+        "create_multiview_visual_hull",
+        lambda *args, **kwargs: pytest.fail("TripoSR uploads must not use visual-hull fusion"),
+        raising=False,
+    )
     monkeypatch.setattr(
         job_manager.text_to_image_service, "generate_reference_image", fake_text_to_image
     )
@@ -185,7 +201,7 @@ def test_multiview_and_text_to_3d_routing(monkeypatch: pytest.MonkeyPatch):
             assert mv_res.status_code == 200
             mv_job_id = mv_res.json()["job_id"]
             run_generation_job(mv_job_id)
-            assert multiview_calls == [2]
+            assert reconstruction_inputs[0].name == f"{id1}_preprocessed.png"
 
             t2i_res = await client.post(
                 "/api/generate",

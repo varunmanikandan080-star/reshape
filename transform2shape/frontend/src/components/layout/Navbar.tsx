@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -44,6 +44,13 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    sessionStorage.removeItem("transform2shape-demo-session");
+    setMobileOpen(false);
+    navigate("/login", { replace: true });
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -116,12 +123,13 @@ export default function Navbar() {
           </nav>
 
           <div className="hidden md:flex items-center gap-3">
-            <Link
-              to="/login"
+            <button
+              type="button"
+              onClick={handleLogout}
               className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.05] transition-colors"
             >
-              Sign In
-            </Link>
+              Logout
+            </button>
             <Link
               to="/studio"
               data-magnetic
@@ -169,12 +177,13 @@ export default function Navbar() {
               My Creations
             </Link>
             <div className="pt-3 border-t border-white/[0.08] flex items-center gap-3">
-              <Link
-                to="/login"
+              <button
+                type="button"
+                onClick={handleLogout}
                 className="flex-1 rounded-lg border border-white/10 py-2 text-sm text-slate-300 hover:text-white"
               >
-                Sign In
-              </Link>
+                Logout
+              </button>
               <Link
                 to="/studio"
                 data-magnetic

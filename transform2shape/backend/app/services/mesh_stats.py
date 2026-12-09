@@ -74,6 +74,9 @@ def process_and_validate_mesh(raw_mesh_path: Path, output_glb_path: Path) -> Mes
     if len(mesh.vertices) == 0 or len(mesh.faces) == 0:
         raise ValueError("Mesh became empty after degenerate face removal.")
 
+    if mesh.is_watertight and mesh.volume < 0:
+        mesh.invert()
+
     # Center at origin
     bounds = mesh.bounds
     center = (bounds[0] + bounds[1]) / 2.0

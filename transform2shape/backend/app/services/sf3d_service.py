@@ -13,6 +13,8 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
+from app.config import settings
+
 _REQUIRED_MODULES = (
     "torch",
     "torchvision",
@@ -100,7 +102,10 @@ class SF3DService:
 
         import torch
 
-        force_cpu = os.environ.get("SF3D_USE_CPU", "0") == "1"
+        force_cpu = (
+            settings.DEVICE.lower() != "cuda"
+            or os.environ.get("SF3D_USE_CPU", "0") == "1"
+        )
         device = "cuda" if torch.cuda.is_available() and not force_cpu else "cpu"
         if self._model is None or self._active_device != device:
             try:

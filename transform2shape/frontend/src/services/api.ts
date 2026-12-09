@@ -8,7 +8,7 @@ import type {
   UploadImageResponse,
 } from "../types/generation";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 export function resolveApiUrl(path: string | null | undefined): string {
   if (!path) return "";
@@ -43,17 +43,6 @@ export async function uploadImage(file: File): Promise<UploadImageResponse> {
     body: form,
   });
   return handleResponse<UploadImageResponse>(res);
-}
-
-export async function uploadImages(files: File[]): Promise<UploadImageResponse[]> {
-  const form = new FormData();
-  files.forEach((file) => form.append("files", file));
-  const res = await fetch(`${API_BASE}/api/upload/multiple`, {
-    method: "POST",
-    body: form,
-  });
-  const data = await handleResponse<{ images: UploadImageResponse[]; count: number }>(res);
-  return data.images;
 }
 
 export async function previewPreprocess(
@@ -98,6 +87,14 @@ export async function deleteModel(modelId: string): Promise<{ deleted: boolean; 
   return handleResponse(res);
 }
 
-export function getExportUrl(modelId: string, format: "glb" | "obj" | "stl"): string {
-  return `${API_BASE}/api/export/${modelId}/${format}`;
+export function getExportUrl(
+  modelId: string,
+  format: "glb" | "obj" | "stl",
+  scaleMm?: number,
+): string {
+  const base = `${API_BASE}/api/export/${modelId}/${format}`;
+  if (format === "stl" && scaleMm && scaleMm > 0) {
+    return `${base}?scale_mm=${encodeURIComponent(String(scaleMm))}`;
+  }
+  return base;
 }

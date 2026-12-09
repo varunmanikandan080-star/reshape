@@ -61,7 +61,11 @@ def test_reconstruct_loads_sf3d_once_and_exports_textured_glb(
 ) -> None:
     repository_path = tmp_path / "SF3D"
     monkeypatch.setenv("SF3D_REPO_PATH", str(repository_path))
-    monkeypatch.setenv("SF3D_USE_CPU", "1")
+    monkeypatch.setattr("app.services.sf3d_service.settings.DEVICE", "cpu")
+    monkeypatch.setenv("SF3D_USE_CPU", "0")
+    import torch
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
     monkeypatch.setattr(SF3DService, "_prepare_image", lambda self, path: Image.new(
         "RGBA", (16, 16), (40, 50, 60, 255)
     ))
@@ -87,6 +91,7 @@ def test_reconstruct_loads_sf3d_once_and_exports_textured_glb(
         assert output_path.read_bytes() == b"glb"
         assert not output_path.with_name(f"{output_path.stem}.tmp.glb").exists()
 
+    assert service._active_device == "cpu"
     assert model_loads == [
         ("stabilityai/stable-fast-3d", "config.yaml", "model.safetensors")
     ]

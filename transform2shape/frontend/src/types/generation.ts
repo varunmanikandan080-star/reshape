@@ -24,6 +24,7 @@ export interface UploadImageResponse {
 export interface GenerateRequest {
   image_id?: string;
   image_ids?: string[];
+  text_prompt?: string;
   model_name?: string;
   remove_background: boolean;
   quality_preset: QualityPreset;
@@ -70,6 +71,16 @@ export interface ModelMetadata {
     is_winding_consistent?: boolean;
     has_open_boundaries?: boolean;
     print_ready_guaranteed?: boolean;
+    geometry_checks?: {
+      finite_vertices?: boolean;
+      nonempty_surface?: boolean;
+      watertight?: boolean;
+      winding_consistent?: boolean;
+    };
+    accuracy?: {
+      measured?: boolean;
+      reason?: string;
+    };
     warnings?: string[];
   };
   normalized_dimensions: NormalizedDimensions;
@@ -103,6 +114,14 @@ export interface SystemCapabilities {
   gpu_name: string | null;
   triposr_available: boolean;
   triposr_status_message: string;
+  blip3d_available?: boolean;
+  blip3d_status_message?: string;
+  sf3d_available?: boolean;
+  sf3d_status_message?: string;
+  active_reconstruction_backend?: string;
+  text_to_3d_available?: boolean;
+  text_to_3d_status_message?: string;
+  multiview_available?: boolean;
   rembg_available: boolean;
   demo_mode_fallback: boolean;
   supported_export_formats: string[];
