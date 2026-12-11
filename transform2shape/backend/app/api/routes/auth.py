@@ -1,92 +1,70 @@
-import hashlib
-import hmac
-import secrets
-import uuid
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from dataclasses import dataclass
 
-from app.core.errors import ValidationError
-from app.db.database import get_db
-from app.db.models import User
+import httpx
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-router = APIRouter(tags=["auth"])
+from app.config import settings
+
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
-class RegisterRequest(BaseModel):
-    name: str = Field(..., min_length=2, max_length=120)
-    email: str = Field(..., min_length=3, max_length=255)
-    password: str = Field(..., min_length=6, max_length=128)
-
-
-class LoginRequest(BaseModel):
-    email: str = Field(..., min_length=3, max_length=255)
-    password: str = Field(..., min_length=1, max_length=128)
-
-
-class UserPublic(BaseModel):
+@dataclass(frozen=True)
+class AuthenticatedUser:
     id: str
+    email: str | None
     name: str
-    email: str
 
 
-class AuthResponse(BaseModel):
-    user: UserPublic
-    token: str
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> AuthenticatedUser:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in to access this resource.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not settings.SUPABASE_URL or not settings.SUPABASE_PUBLISHABLE_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase authentication is not configured on the backend.",
+        )
 
+    try:
+        response = httpx.get(
+            f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user",
+            headers={
+                "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                "Authorization": f"Bearer {credentials.credentials}",
+            },
+            timeout=10,
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not verify the Supabase session.",
+        ) from exc
 
-def _hash_password(password: str, salt: str | None = None) -> str:
-    salt_hex = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt_hex.encode("utf-8"),
-        100_000,
-    ).hex()
-    return f"{salt_hex}${digest}"
+    if response.status_code in (401, 403):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Your session is invalid or expired. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    response.raise_for_status()
+    user_data = response.json()
+    user_id = user_data.get("id")
+    if not isinstance(user_id, str) or not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Supabase returned an invalid user session.",
+        )
 
-
-def _verify_password(password: str, stored_hash: str) -> bool:
-    if "$" not in stored_hash:
-        return False
-    salt_hex, _ = stored_hash.split("$", 1)
-    expected = _hash_password(password, salt=salt_hex)
-    return hmac.compare_digest(expected, stored_hash)
-
-
-@router.post("/api/auth/register", response_model=AuthResponse)
-def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
-    clean_email = payload.email.strip().lower()
-    if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
-        raise ValidationError("Please enter a valid email address.")
-
-    existing = db.query(User).filter(User.email == clean_email).first()
-    if existing:
-        raise ValidationError("An account with this email already exists. Please sign in.")
-
-    user = User(
-        id=uuid.uuid4().hex,
-        name=payload.name.strip(),
-        email=clean_email,
-        password_hash=_hash_password(payload.password),
-    )
-    db.add(user)
-    db.commit()
-
-    return AuthResponse(
-        user=UserPublic(id=user.id, name=user.name, email=user.email),
-        token=secrets.token_urlsafe(32),
-    )
-
-
-@router.post("/api/auth/login", response_model=AuthResponse)
-def login_user(payload: LoginRequest, db: Session = Depends(get_db)):
-    clean_email = payload.email.strip().lower()
-    user = db.query(User).filter(User.email == clean_email).first()
-    if not user or not _verify_password(payload.password, user.password_hash):
-        raise ValidationError("Invalid email or password.")
-
-    return AuthResponse(
-        user=UserPublic(id=user.id, name=user.name, email=user.email),
-        token=secrets.token_urlsafe(32),
+    user_metadata = user_data.get("user_metadata") or {}
+    name = user_metadata.get("name")
+    return AuthenticatedUser(
+        id=user_id,
+        email=user_data.get("email"),
+        name=name if isinstance(name, str) and name else user_data.get("email", "User"),
     )

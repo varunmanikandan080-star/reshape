@@ -4,6 +4,7 @@ __pycache__/
 node_modules/
 dist/
 .env
+frontend/.env.local
 backend/third_party/
 backend/storage/uploads/*
 backend/storage/outputs/*

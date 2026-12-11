@@ -2,14 +2,14 @@
 
 **From Pixels to Possibilities.**
 
-Transform2Shape is an AI-powered image-to-3D model generation platform. It combines a React + Three.js product landing page, an interactive 3D Studio workspace, SQLite generation history, and a FastAPI backend integrating **U²-Net (`rembg`)**, **TripoSR**, **Stable Fast 3D (SF3D)**, **OpenCV**, and **Trimesh**.
+Transform2Shape is an AI-powered image-to-3D model generation platform. It combines a React + Three.js product landing page, an interactive 3D Studio workspace, Supabase Auth, private Supabase Storage for generated models, and a FastAPI backend integrating **U²-Net (`rembg`)**, **TripoSR**, **Stable Fast 3D (SF3D)**, **OpenCV**, and **Trimesh**.
 
 ---
 
 ## Architecture Overview
 
 - **`frontend/`**: React 18, TypeScript, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, Framer Motion, Lucide React
-- **`backend/`**: Python, FastAPI, Pydantic v2, SQLAlchemy (SQLite), OpenCV, rembg (`u2net`), Trimesh, PyTorch, TripoSR & Stable Fast 3D (SF3D) service isolation
+- **`backend/`**: Python, FastAPI, Pydantic v2, SQLAlchemy (SQLite locally or Supabase Postgres), OpenCV, rembg (`u2net`), Trimesh, PyTorch, TripoSR & Stable Fast 3D (SF3D) service isolation
 - **`docs/`**: Technical notes, TripoSR setup, and limitations documentation
 
 ### System Architecture
@@ -176,6 +176,21 @@ Set `DEVICE` in `backend/.env`:
 For higher-quality single-image and unposed two-to-four-view reconstruction, the backend can use Salesforce AI Research's BLIP-3D pretrained pipeline when its CUDA runtime and checkpoints are installed. BLIP-3D is not trained by this MVP at runtime; it is an optional pretrained inference backend.
 
 BLIP-3D requires the environment documented by the upstream project (Python 3.11+, PyTorch 2.6/CUDA 12.4, compiled TRELLIS.2/O-Voxel extensions, and an NVIDIA GPU), so it is not part of the CPU-only path. Extract or clone the upstream repository into `backend/third_party/BLIP-3D`, configure the three checkpoint paths in `backend/.env`, and set `BLIP3D_DEVICE=cuda` to enable it. The API reports availability instead of labeling a heuristic mesh as BLIP-3D.
+
+---
+
+## Supabase Setup (Auth, Database, and Model Storage)
+
+The login/register page uses Supabase Auth. The API validates Supabase access tokens, stores model ownership metadata in the configured SQLAlchemy database, and uploads generated GLB files to a **private** Supabase Storage bucket. The legacy Supabase service-role key is used only by the backend.
+
+1. Enable Email authentication and configure local/deployed redirect URLs in **Authentication → URL Configuration**.
+2. Create a private Storage bucket named `generated-models`. The backend creates short-lived signed preview URLs.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `frontend/.env.local`; Vite does not read `NEXT_PUBLIC_*` variables. Never put the service-role key in frontend config.
+4. Copy `backend/.env.example` to `backend/.env`. Set the Supabase URL, publishable key, legacy `service_role` JWT, and a Postgres URI using `postgresql+psycopg://...`. Keep `sslmode=require` and URL-encode special characters in the database password.
+5. Install backend requirements and restart FastAPI. On a new Supabase database, SQLAlchemy creates the application tables at startup. Existing SQLite rows and local GLB files are not copied automatically.
+6. Sign up, generate a model, then verify its row in Postgres and its GLB under `models/{user_id}/{model_id}/model.glb` in the private bucket.
+
+The backend enables RLS on its application tables; only the backend database connection reads or writes those rows. Never commit `backend/.env` or expose `SUPABASE_SERVICE_ROLE_KEY`.
 
 ---
 

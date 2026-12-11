@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { getSupabaseClient } from "../../services/supabase";
 
 export function BrandLogo() {
   return (
@@ -46,8 +47,12 @@ export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    sessionStorage.removeItem("transform2shape-demo-session");
+  const handleLogout = async () => {
+    const { error } = await getSupabaseClient().auth.signOut();
+    if (error) {
+      window.alert(`Could not sign out: ${error.message}`);
+      return;
+    }
     setMobileOpen(false);
     navigate("/login", { replace: true });
   };

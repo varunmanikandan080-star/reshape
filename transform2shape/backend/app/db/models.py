@@ -13,6 +13,7 @@ class UploadedImage(Base):
     __tablename__ = "uploaded_images"
 
     id = Column(String(64), primary_key=True, index=True)
+    owner_id = Column(String(64), nullable=True, index=True)
     original_filename = Column(String(255), nullable=False)
     original_path = Column(String(512), nullable=False)
     processed_path = Column(String(512), nullable=True)
@@ -28,6 +29,7 @@ class GenerationJob(Base):
     __tablename__ = "generation_jobs"
 
     id = Column(String(64), primary_key=True, index=True)
+    owner_id = Column(String(64), nullable=True, index=True)
     image_id = Column(String(64), ForeignKey("uploaded_images.id", ondelete="SET NULL"), nullable=True)
     image_ids = Column(Text, nullable=True)  # JSON list of image IDs for multi-view
     text_prompt = Column(Text, nullable=True)
@@ -48,6 +50,7 @@ class GeneratedModel(Base):
     __tablename__ = "generated_models"
 
     id = Column(String(64), primary_key=True, index=True)
+    owner_id = Column(String(64), nullable=True, index=True)
     job_id = Column(String(64), ForeignKey("generation_jobs.id", ondelete="CASCADE"), nullable=False, unique=True)
     model_name = Column(String(255), nullable=False)
     original_image_path = Column(String(512), nullable=True)

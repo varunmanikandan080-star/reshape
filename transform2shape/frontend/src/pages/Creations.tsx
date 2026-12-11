@@ -6,7 +6,12 @@ import Footer from "../components/layout/Footer";
 import KineticWords from "../components/ui/KineticWords";
 import InteractiveTiltCard from "../components/ui/InteractiveTiltCard";
 import PageBackdrop from "../components/layout/PageBackdrop";
-import { deleteModel, getExportUrl, getModelHistory, resolveApiUrl } from "../services/api";
+import {
+  deleteModel,
+  downloadModelExport,
+  getModelHistory,
+  getPrivateImageObjectUrl,
+} from "../services/api";
 import { formatBytes, formatDate, formatNumber } from "../utils/format";
 import type { HistoryItem } from "../types/generation";
 
@@ -17,14 +22,20 @@ export default function Creations() {
   const [filterMode, setFilterMode] = useState<"all" | "ai" | "demo">("all");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "polygons">("newest");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
 
   const loadHistory = async () => {
     setLoading(true);
     try {
       const res = await getModelHistory();
       setItems(res.items);
-    } catch {
+      setHistoryError(null);
+    } catch (err) {
       setItems([]);
+      setHistoryError(err instanceof Error ? err.message : "Could not load your models.");
     } finally {
       setLoading(false);
     }
@@ -33,6 +44,47 @@ export default function Creations() {
   useEffect(() => {
     loadHistory();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const objectUrls: string[] = [];
+    let loadError: string | null = null;
+
+    Promise.all(
+      items.map(async (item) => {
+        if (!item.original_image_url) return [item.id, null] as const;
+        try {
+          const url = await getPrivateImageObjectUrl(item.original_image_url);
+          objectUrls.push(url);
+          return [item.id, url] as const;
+        } catch (err) {
+          loadError =
+            err instanceof Error ? err.message : "Could not load a model preview image.";
+          return [item.id, null] as const;
+        }
+      }),
+    )
+      .then((entries) => {
+        if (active) {
+          setImageUrls(
+            Object.fromEntries(
+              entries.filter((entry): entry is readonly [string, string] => entry[1] !== null),
+            ),
+          );
+          setImageError(loadError);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setImageError(err instanceof Error ? err.message : "Could not load model preview images.");
+        }
+      });
+
+    return () => {
+      active = false;
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [items]);
 
   const filtered = useMemo(() => {
     return items
@@ -55,8 +107,19 @@ export default function Creations() {
     try {
       await deleteModel(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setHistoryError(err instanceof Error ? err.message : "Could not delete the model.");
     } finally {
       setConfirmDeleteId(null);
+    }
+  };
+
+  const handleExport = async (id: string) => {
+    setExportError(null);
+    try {
+      await downloadModelExport(id, "glb");
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "Export failed.");
     }
   };
 
@@ -69,7 +132,7 @@ export default function Creations() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-mono uppercase tracking-[0.2em] text-cyan-300 mb-2">
-              SQLite Persistence
+              Cloud Model Library
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-white">
               <KineticWords text="My Creations" />
@@ -78,6 +141,11 @@ export default function Creations() {
               Browse, re-open, export, or delete previously generated 3D models.
             </p>
           </div>
+          {(historyError || imageError || exportError) && (
+            <p role="alert" className="mb-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2 text-sm text-rose-200">
+              {historyError || imageError || exportError}
+            </p>
+          )}
           <Link
             to="/studio"
             data-magnetic
@@ -153,9 +221,9 @@ export default function Creations() {
               >
                 <div>
                   <div className="h-44 bg-gradient-to-b from-[#131625] to-[#0a0c14] relative flex items-center justify-center overflow-hidden border-b border-white/[0.06]">
-                    {item.original_image_url ? (
+                    {imageUrls[item.id] ? (
                       <img
-                        src={resolveApiUrl(item.original_image_url)}
+                        src={imageUrls[item.id]}
                         alt={item.model_name}
                         className="h-full w-full object-contain p-3"
                       />
@@ -210,15 +278,15 @@ export default function Creations() {
                     Open in Studio
                   </Link>
 
-                  <a
-                    href={getExportUrl(item.id, "glb")}
-                    download
+                  <button
+                    type="button"
+                    onClick={() => handleExport(item.id)}
                     className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-200 hover:border-cyan-400/40 hover:text-white transition-colors"
                     title="Export GLB"
                   >
                     <Download className="h-3.5 w-3.5 text-cyan-300" />
                     GLB
-                  </a>
+                  </button>
 
                   <button
                     type="button"

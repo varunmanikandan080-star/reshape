@@ -18,6 +18,7 @@ from app.services.image_relief import create_image_relief
 from app.services.structured_shape_extraction import extract_colored_shapes
 from app.services.text_to_image import text_to_image_service
 from app.services.triposr_service import triposr_service
+from app.services.supabase_storage import upload_model_file
 
 
 def select_reconstruction_backend() -> str:
@@ -225,13 +226,17 @@ def run_generation_job(job_id: str) -> None:
             analysis.validation_details["input_view_count"] = len(processed_paths)
             analysis.validation_details["inference_view_count"] = 1
 
+        storage_key = f"models/{job.owner_id}/{model_id}/model.glb"
+        upload_model_file(analysis.processed_glb_path, storage_key)
+
         record = GeneratedModel(
             id=model_id,
+            owner_id=job.owner_id,
             job_id=job.id,
             model_name=base_name,
             original_image_path=str(primary_original_path) if primary_original_path else None,
             processed_image_path=str(processed_paths[0]),
-            model_file_path=str(analysis.processed_glb_path),
+            model_file_path=storage_key,
             raw_model_file_path=str(raw_mesh_path),
             texture_available=analysis.texture_available,
             polygon_count=analysis.polygon_count,

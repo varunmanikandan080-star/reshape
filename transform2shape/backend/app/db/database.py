@@ -29,10 +29,30 @@ def init_db() -> None:
     from sqlalchemy import text
     from app.db import models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            for table in Base.metadata.sorted_tables:
+                conn.execute(
+                    text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY')
+                )
     if settings.DATABASE_URL.startswith("sqlite"):
         with engine.begin() as conn:
-            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(generation_jobs)"))}
-            if "image_ids" not in cols:
-                conn.execute(text("ALTER TABLE generation_jobs ADD COLUMN image_ids TEXT"))
-            if "text_prompt" not in cols:
-                conn.execute(text("ALTER TABLE generation_jobs ADD COLUMN text_prompt TEXT"))
+            migrations = {
+                "generation_jobs": {
+                    "image_ids": "TEXT",
+                    "text_prompt": "TEXT",
+                    "owner_id": "VARCHAR(64)",
+                },
+                "uploaded_images": {"owner_id": "VARCHAR(64)"},
+                "generated_models": {"owner_id": "VARCHAR(64)"},
+            }
+            for table, columns in migrations.items():
+                existing = {
+                    row[1]
+                    for row in conn.execute(text(f"PRAGMA table_info({table})"))
+                }
+                for column, column_type in columns.items():
+                    if column not in existing:
+                        conn.execute(
+                            text(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
+                        )

@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.orm import Session
 
+from app.api.routes.auth import AuthenticatedUser, get_current_user
 from app.core.errors import NotFoundError, ValidationError
 from app.core.job_manager import run_generation_job
 from app.db.database import get_db
@@ -16,6 +17,7 @@ router = APIRouter(tags=["generation"])
 def start_generation(
     payload: GenerateRequest,
     background_tasks: BackgroundTasks,
+    current_user: AuthenticatedUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if payload.demo_mode:
@@ -32,7 +34,12 @@ def start_generation(
     if requested_ids:
         found = {
             row.id
-            for row in db.query(UploadedImage.id).filter(UploadedImage.id.in_(requested_ids)).all()
+            for row in db.query(UploadedImage.id)
+            .filter(
+                UploadedImage.id.in_(requested_ids),
+                UploadedImage.owner_id == current_user.id,
+            )
+            .all()
         }
         missing = [img_id for img_id in requested_ids if img_id not in found]
         if missing:
@@ -41,6 +48,7 @@ def start_generation(
     job_id = uuid.uuid4().hex
     job = GenerationJob(
         id=job_id,
+        owner_id=current_user.id,
         image_id=requested_ids[0] if requested_ids else None,
         image_ids=json.dumps(requested_ids) if requested_ids else None,
         text_prompt=clean_prompt,
@@ -65,8 +73,19 @@ def start_generation(
 
 
 @router.get("/api/status/{job_id}", response_model=JobStatusResponse)
-def get_job_status(job_id: str, db: Session = Depends(get_db)):
-    job = db.query(GenerationJob).filter(GenerationJob.id == job_id).first()
+def get_job_status(
+    job_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    job = (
+        db.query(GenerationJob)
+        .filter(
+            GenerationJob.id == job_id,
+            GenerationJob.owner_id == current_user.id,
+        )
+        .first()
+    )
     if not job:
         raise NotFoundError(f"Generation job '{job_id}' not found.")
 

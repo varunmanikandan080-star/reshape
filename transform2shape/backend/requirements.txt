@@ -3,6 +3,7 @@ uvicorn[standard]
 python-multipart
 pydantic-settings
 sqlalchemy
+psycopg[binary]>=3.2
 opencv-python-headless
 scikit-image
 rembg

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     SF3D_REPO_PATH: str = str(BASE_DIR / "third_party" / "SF3D")
 
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'transform2shape.db').as_posix()}"
+    SUPABASE_URL: str = ""
+    SUPABASE_PUBLISHABLE_KEY: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "generated-models"
 
     STORAGE_DIR: Path = BASE_DIR / "storage"
     UPLOADS_DIR: Path = BASE_DIR / "storage" / "uploads"

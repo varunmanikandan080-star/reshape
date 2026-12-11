@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.api.routes.auth import AuthenticatedUser, get_current_user
 from app.core.errors import NotFoundError
 from app.db.database import get_db
 from app.db.models import UploadedImage
@@ -19,6 +20,7 @@ router = APIRouter(tags=["upload"])
 @router.post("/api/upload", response_model=UploadImageResponse)
 async def upload_image(
     file: UploadFile = File(...),
+    current_user: AuthenticatedUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     file_bytes = await file.read()
@@ -34,6 +36,7 @@ async def upload_image(
 
     record = UploadedImage(
         id=image_id,
+        owner_id=current_user.id,
         original_filename=Path(file.filename or safe_filename).name,
         original_path=str(original_path),
         mime_type=file.content_type or "image/png",
@@ -58,8 +61,19 @@ async def upload_image(
 
 
 @router.get("/api/uploads/{image_id}")
-def get_uploaded_image(image_id: str, db: Session = Depends(get_db)):
-    record = db.query(UploadedImage).filter(UploadedImage.id == image_id).first()
+def get_uploaded_image(
+    image_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    record = (
+        db.query(UploadedImage)
+        .filter(
+            UploadedImage.id == image_id,
+            UploadedImage.owner_id == current_user.id,
+        )
+        .first()
+    )
     if not record:
         raise NotFoundError("Uploaded image not found.")
     path = Path(record.original_path).resolve()
@@ -69,12 +83,24 @@ def get_uploaded_image(image_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/api/uploads/{image_id}/preview-preprocess")
-def preview_preprocess(image_id: str, remove_background: bool = True, db: Session = Depends(get_db)):
+def preview_preprocess(
+    image_id: str,
+    remove_background: bool = True,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     """
     Generate and return a before/after preprocessed image preview (e.g. rembg background removal)
     without modifying the original uploaded image.
     """
-    record = db.query(UploadedImage).filter(UploadedImage.id == image_id).first()
+    record = (
+        db.query(UploadedImage)
+        .filter(
+            UploadedImage.id == image_id,
+            UploadedImage.owner_id == current_user.id,
+        )
+        .first()
+    )
     if not record:
         raise NotFoundError("Uploaded image not found.")
     original_path = Path(record.original_path)
@@ -101,8 +127,19 @@ def preview_preprocess(image_id: str, remove_background: bool = True, db: Sessio
 
 
 @router.get("/api/uploads/{image_id}/processed")
-def get_processed_image(image_id: str, db: Session = Depends(get_db)):
-    record = db.query(UploadedImage).filter(UploadedImage.id == image_id).first()
+def get_processed_image(
+    image_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    record = (
+        db.query(UploadedImage)
+        .filter(
+            UploadedImage.id == image_id,
+            UploadedImage.owner_id == current_user.id,
+        )
+        .first()
+    )
     if not record or not record.processed_path:
         raise NotFoundError("Processed image preview not found.")
     path = Path(record.processed_path).resolve()
